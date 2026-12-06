@@ -1,0 +1,54 @@
+services:
+  mongodb:
+    image: mongo:8
+    container_name: smart-hospital-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: smart-hospital-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  hims-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: smart-hospital-hims
+    restart: unless-stopped
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "5000:5000"
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      SERVE_STATIC: "true"
+      MONGO_URI: mongodb://mongodb:27017/smart_hospital
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_SECRET: ${JWT_SECRET:-change-this-in-production-to-a-32-byte-secret}
+    volumes:
+      - backup_data:/app/backups
+
+volumes:
+  mongo_data:
+  backup_data:

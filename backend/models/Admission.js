@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { ADMISSION_STATUSES, WARD_TYPES } = require('../config/constants');
 
 const admissionSchema = new mongoose.Schema(
   {
@@ -13,6 +14,19 @@ const admissionSchema = new mongoose.Schema(
       ref: 'Patient',
       required: true,
       index: true,
+    },
+    bedId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'WardBed',
+    },
+    branchId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Branch',
+    },
+    wardType: {
+      type: String,
+      enum: WARD_TYPES,
+      default: 'General',
     },
     admissionDate: {
       type: Date,
@@ -46,7 +60,7 @@ const admissionSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['Admitted', 'Discharged', 'Transferred'],
+      enum: ADMISSION_STATUSES,
       default: 'Admitted',
       index: true,
     },
@@ -54,13 +68,33 @@ const admissionSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+    nursingNotes: [
+      {
+        note: { type: String, required: true },
+        author: { type: String, default: 'Duty Nurse' },
+        vitalsSummary: { type: String, default: '' },
+        createdAt: { type: Date, default: Date.now },
+      },
+    ],
+    dailyProgress: [
+      {
+        summary: { type: String, required: true },
+        doctor: { type: String, default: '' },
+        date: { type: Date, default: Date.now },
+      },
+    ],
+    dischargePlan: {
+      medicationsReady: { type: Boolean, default: false },
+      followUpScheduled: { type: Boolean, default: false },
+      summaryIssued: { type: Boolean, default: false },
+      instructions: { type: String, default: '' },
+    },
   },
   {
     timestamps: true,
   }
 );
 
-// Pre-save hook to calculate lengthOfStay if dischargeDate is present
 admissionSchema.pre('save', function (next) {
   if (this.admissionDate && this.dischargeDate) {
     const diffTime = Math.abs(new Date(this.dischargeDate) - new Date(this.admissionDate));

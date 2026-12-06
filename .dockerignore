@@ -1,0 +1,8 @@
+node_modules
+**/node_modules
+frontend/dist
+installer/output
+.git
+.env
+backend/.env
+*.log

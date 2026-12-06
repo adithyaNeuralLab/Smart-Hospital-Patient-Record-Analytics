@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const {
   getAppointments,
+  getDoctorAvailability,
   createAppointment,
   updateAppointment,
   deleteAppointment,
@@ -13,6 +14,8 @@ const { validateBody } = require('../middleware/validateMiddleware');
 const { validateAppointmentCreate, validateAppointmentUpdate } = require('../validators/appointmentValidator');
 
 router.use(protect);
+
+router.get('/availability', getDoctorAvailability);
 
 router
   .route('/')

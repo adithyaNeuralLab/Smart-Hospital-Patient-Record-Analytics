@@ -6,6 +6,7 @@ import {
   getAnalyticsAdmissionsApi,
   getAnalyticsLabsApi,
   getAnalyticsDepartmentsApi,
+  getPredictiveAnalyticsApi,
 } from '../services/api';
 import FiltersBar from '../components/FiltersBar';
 import { CHART_COLORS } from '../constants/hospitalData';
@@ -21,6 +22,8 @@ import {
   FlaskConical,
   Clock,
   Download,
+  Printer,
+  TrendingUp,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -58,18 +61,20 @@ const Analytics = () => {
   const [labs, setLabs] = useState({ testCategories: [], statusBreakdown: [] });
   const [departments, setDepartments] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [predictive, setPredictive] = useState(null);
 
   useEffect(() => {
     const fetchData = async () => {
       setLoading(true);
       try {
-        const [oRes, demoRes, dRes, aRes, lRes, deptRes] = await Promise.all([
+        const [oRes, demoRes, dRes, aRes, lRes, deptRes, predRes] = await Promise.all([
           getAnalyticsOverviewApi(filters),
           getAnalyticsDemographicsApi(filters),
           getAnalyticsDiseasesApi(filters),
           getAnalyticsAdmissionsApi(filters),
           getAnalyticsLabsApi(filters),
           getAnalyticsDepartmentsApi(filters),
+          getPredictiveAnalyticsApi().catch(() => ({ data: null })),
         ]);
         setOverview(oRes.data);
         setDemographics(demoRes.data);
@@ -77,6 +82,7 @@ const Analytics = () => {
         setAdmissions(aRes.data);
         setLabs(lRes.data);
         setDepartments(deptRes.data);
+        setPredictive(predRes.data);
       } catch (err) {
         console.error('Error fetching analytics:', err);
       } finally {
@@ -128,8 +134,16 @@ const Analytics = () => {
           </span>
           <button
             type="button"
+            onClick={() => window.print()}
+            className="no-print inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+          >
+            <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Print PDF</span>
+          </button>
+          <button
+            type="button"
             onClick={handleExportReport}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+            className="no-print inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Export JSON Report</span>
@@ -269,6 +283,61 @@ const Analytics = () => {
               </div>
             </div>
           </div>
+
+          {predictive && (
+            <div className="rounded-xl border border-sky-500/30 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <TrendingUp className="h-4 w-4 text-sky-600" aria-hidden="true" />
+                  Predictive Big Data Forecasting (Admissions, Revenue, Outbreaks & Readmission Risk)
+                </h2>
+                <span className="text-xs font-semibold text-sky-600">
+                  Projected Bed Occupancy: {predictive.bedOccupancyForecast?.currentRatePct || 0}% →{' '}
+                  {predictive.bedOccupancyForecast?.projectedNextWeekPct || 0}% next week
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
+                <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3.5 space-y-2">
+                  <div className="font-bold text-slate-700 dark:text-slate-200">3-Month Admission & Revenue Forecast</div>
+                  {(predictive.admissionForecast || []).map((f, i) => (
+                    <div key={f.period} className="flex justify-between">
+                      <span>{f.period}</span>
+                      <strong>
+                        {f.predicted} adm · ₹{(predictive.revenueForecast?.[i]?.predicted || 0).toLocaleString()}
+                      </strong>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3.5 space-y-2">
+                  <div className="font-bold text-slate-700 dark:text-slate-200">Disease Outbreak Surveillance</div>
+                  {(predictive.outbreakSignals || []).slice(0, 4).map((sig) => (
+                    <div key={sig.disease} className="flex justify-between">
+                      <span>{sig.disease}</span>
+                      <span className={sig.alertLevel === 'Elevated' ? 'font-bold text-rose-600' : 'text-emerald-600'}>
+                        {sig.recentCases} ({sig.alertLevel})
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3.5 space-y-2">
+                  <div className="font-bold text-slate-700 dark:text-slate-200">High Readmission Risk Patients</div>
+                  {(predictive.readmissionRisks || []).length === 0 ? (
+                    <div className="text-slate-400">No multi-admission readmission clusters flagged.</div>
+                  ) : (
+                    predictive.readmissionRisks.slice(0, 4).map((r) => (
+                      <div key={r.patientId} className="flex justify-between">
+                        <span>{r.name} ({r.priorAdmissions} stays)</span>
+                        <strong className="text-amber-600">Risk {r.riskScore}%</strong>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

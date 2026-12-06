@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { APPOINTMENT_TYPES, APPOINTMENT_STATUSES } = require('../config/constants');
+const { APPOINTMENT_TYPES, APPOINTMENT_STATUSES, RECURRENCE_PATTERNS } = require('../config/constants');
 
 const appointmentSchema = new mongoose.Schema(
   {
@@ -18,6 +18,10 @@ const appointmentSchema = new mongoose.Schema(
     doctorId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Doctor',
+    },
+    branchId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Branch',
     },
     doctorName: {
       type: String,
@@ -52,6 +56,34 @@ const appointmentSchema = new mongoose.Schema(
       enum: APPOINTMENT_STATUSES,
       default: 'Scheduled',
       index: true,
+    },
+    queueToken: {
+      type: String,
+      default: '',
+    },
+    estimatedWaitMinutes: {
+      type: Number,
+      default: 15,
+    },
+    waitlisted: {
+      type: Boolean,
+      default: false,
+    },
+    recurrencePattern: {
+      type: String,
+      enum: RECURRENCE_PATTERNS,
+      default: 'None',
+    },
+    reminderChannels: {
+      type: [String],
+      default: ['Email'],
+    },
+    reminderSentAt: {
+      type: Date,
+    },
+    telemedicineRoomId: {
+      type: String,
+      default: '',
     },
     reason: {
       type: String,

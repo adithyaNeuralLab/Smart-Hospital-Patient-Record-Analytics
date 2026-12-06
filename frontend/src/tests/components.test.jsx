@@ -12,6 +12,9 @@ import Login from '../pages/Login';
 import { AuthProvider } from '../context/AuthContext';
 import { ToastProvider } from '../context/ToastContext';
 import { ThemeProvider } from '../context/ThemeContext';
+import { I18nProvider, useI18n } from '../context/I18nContext';
+import ChatbotWidget from '../components/ChatbotWidget';
+import AiClinicalSuite from '../pages/AiClinicalSuite';
 import { Users } from 'lucide-react';
 
 describe('Frontend UI & Accessibility Components', () => {
@@ -114,5 +117,52 @@ describe('Frontend UI & Accessibility Components', () => {
     // Switch to Patient Sign Up tab
     fireEvent.click(screen.getByRole('tab', { name: /Patient Sign Up/i }));
     expect(screen.getByLabelText(/Full Name/i)).toBeInTheDocument();
+  });
+
+  it('I18nProvider switches between English, Kannada, and Hindi translations', () => {
+    const Harness = () => {
+      const { lang, setLang, t } = useI18n();
+      return (
+        <div>
+          <span data-testid="app-title">{t('appName')}</span>
+          <span data-testid="nav-dash">{t('nav.dashboard')}</span>
+          <button type="button" onClick={() => setLang('kn')}>KN</button>
+          <button type="button" onClick={() => setLang('hi')}>HI</button>
+          <span data-testid="lang">{lang}</span>
+        </div>
+      );
+    };
+    render(
+      <I18nProvider>
+        <Harness />
+      </I18nProvider>
+    );
+    expect(screen.getByTestId('nav-dash')).toHaveTextContent('Dashboard');
+    fireEvent.click(screen.getByRole('button', { name: 'KN' }));
+    expect(screen.getByTestId('lang')).toHaveTextContent('kn');
+    fireEvent.click(screen.getByRole('button', { name: 'HI' }));
+    expect(screen.getByTestId('lang')).toHaveTextContent('hi');
+  });
+
+  it('ChatbotWidget opens panel and shows suggested medical prompts', () => {
+    render(
+      <MemoryRouter>
+        <ChatbotWidget />
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Open AI Medical Assistant/i }));
+    expect(screen.getByLabelText('AI Medical Chatbot')).toBeInTheDocument();
+    expect(screen.getByText(/Show my upcoming appointments/i)).toBeInTheDocument();
+  });
+
+  it('AiClinicalSuite switches between CDSS and Research Imaging tabs', () => {
+    render(
+      <ToastProvider>
+        <AiClinicalSuite />
+      </ToastProvider>
+    );
+    expect(screen.getByText(/Patient Clinical Inputs/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Research Imaging/i }));
+    expect(screen.getByText(/Research Radiology Upload/i)).toBeInTheDocument();
   });
 });

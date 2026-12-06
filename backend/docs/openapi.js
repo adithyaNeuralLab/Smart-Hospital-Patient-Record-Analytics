@@ -1,0 +1,55 @@
+const openApiSpec = {
+  openapi: '3.0.3',
+  info: {
+    title: 'Smart Hospital HIMS & Big Data Analytics API',
+    version: '3.0.0',
+    description:
+      'Enterprise Hospital Information Management System (HIMS) REST API covering Patient 360, AI Clinical Decision Support, EHR, Pharmacy, LIMS, Inpatient Beds, Emergency/Ambulance, Staff HR, GST Billing & Insurance, Telemedicine, Predictive Analytics, and Multi-Branch Super-Admin.',
+  },
+  servers: [{ url: '/api', description: 'Local / Active API Base' }],
+  components: {
+    securitySchemes: {
+      bearerAuth: {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+      },
+    },
+  },
+  security: [{ bearerAuth: [] }],
+  paths: {
+    '/health': { get: { tags: ['System'], summary: 'Database & Server Health Check', responses: { 200: { description: 'OK' } } } },
+    '/auth/login': { post: { tags: ['Auth'], summary: 'Authenticate user (supports 2FA TOTP)', responses: { 200: { description: 'JWT + Refresh Token' } } } },
+    '/auth/register': { post: { tags: ['Auth'], summary: 'Public Patient Self-Registration', responses: { 201: { description: 'Created' } } } },
+    '/auth/refresh': { post: { tags: ['Auth'], summary: 'Rotate Refresh Token', responses: { 200: { description: 'New Token Pair' } } } },
+    '/auth/2fa/setup': { post: { tags: ['Auth'], summary: 'Generate TOTP 2FA Secret & URI', responses: { 200: { description: 'Secret' } } } },
+    '/auth/sessions': { get: { tags: ['Auth'], summary: 'List active device sessions', responses: { 200: { description: 'Sessions' } } } },
+    '/patients': { get: { tags: ['Patients'], summary: 'Search & paginate patients' }, post: { tags: ['Patients'], summary: 'Register patient' } },
+    '/patients/{id}': { get: { tags: ['Patients'], summary: 'Patient 360 timeline' }, put: { tags: ['Patients'], summary: 'Update patient' }, delete: { tags: ['Patients'], summary: 'Delete patient (Admin)' } },
+    '/ai/cdss/analyze': { post: { tags: ['AI'], summary: 'AI Clinical Decision Support risk & differential analysis' } },
+    '/ai/imaging/analyze': { post: { tags: ['AI'], summary: 'Research-oriented AI Medical Imaging analyzer (X-Ray/CT/MRI)' } },
+    '/ai/chatbot': { post: { tags: ['AI'], summary: 'Patient-aware AI Medical Assistant chatbot' } },
+    '/ehr': { get: { tags: ['EHR'], summary: 'List patient EHR documents' }, post: { tags: ['EHR'], summary: 'Upload EHR document / certificate / discharge summary' } },
+    '/ehr/{id}/share': { post: { tags: ['EHR'], summary: 'Create secure inter-hospital share token' } },
+    '/pharmacy/medicines': { get: { tags: ['Pharmacy'], summary: 'Inventory, batch & expiry list' }, post: { tags: ['Pharmacy'], summary: 'Add medicine batch' } },
+    '/pharmacy/dispense': { post: { tags: ['Pharmacy'], summary: 'Dispense medicine with interaction check & auto-billing' } },
+    '/labs': { get: { tags: ['LIMS'], summary: 'List lab bookings & barcode samples' }, post: { tags: ['LIMS'], summary: 'Book or log lab test' } },
+    '/appointments': { get: { tags: ['Appointments'], summary: 'Schedule, queue tokens & waitlists' }, post: { tags: ['Appointments'], summary: 'Book appointment with slot conflict check' } },
+    '/inpatient/beds': { get: { tags: ['Inpatient'], summary: 'Ward & ICU bed occupancy' }, post: { tags: ['Inpatient'], summary: 'Add ward bed' } },
+    '/emergency/cases': { get: { tags: ['Emergency'], summary: 'Triage prioritized emergency cases' }, post: { tags: ['Emergency'], summary: 'Register emergency case' } },
+    '/emergency/ambulances': { get: { tags: ['Emergency'], summary: 'Live ambulance fleet tracking' } },
+    '/staff': { get: { tags: ['Staff HR'], summary: 'Staff directory, attendance, shifts & leaves' } },
+    '/billing': { get: { tags: ['Billing'], summary: 'GST invoices, insurance claims & refunds' } },
+    '/analytics/predictive': { get: { tags: ['Analytics'], summary: 'Forecasting, outbreaks & readmission risk' } },
+    '/reports/query': { post: { tags: ['Reports'], summary: 'Dynamic custom MongoDB aggregation builder' } },
+    '/assets': { get: { tags: ['Assets'], summary: 'Biomedical equipment & maintenance tracking' } },
+    '/notifications': { get: { tags: ['Notifications'], summary: 'Notification & communication centre' } },
+    '/feedback': { get: { tags: ['Feedback'], summary: 'Patient ratings & grievance ticketing' } },
+    '/consents': { get: { tags: ['Consent'], summary: 'Digital patient consent & privacy preferences' } },
+    '/branches': { get: { tags: ['Multi-Hospital'], summary: 'Hospital branches & inter-hospital referrals' } },
+    '/system/backup': { get: { tags: ['System'], summary: 'Export AES-256-GCM encrypted database backup' } },
+    '/system/metrics': { get: { tags: ['System'], summary: 'Application monitoring, cache stats & audit logs' } },
+  },
+};
+
+module.exports = openApiSpec;

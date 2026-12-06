@@ -1,40 +1,39 @@
-# Smart Hospital — Patient Record & Analytics System
+# Smart Hospital — Enterprise HIMS, Clinical AI & Big Data Analytics (v3.0.0)
 
-A full-stack, security-hardened **Hospital Information & Big Data Analytics Platform** built with **MongoDB Aggregation Pipelines**, **Express.js**, **React 18**, **Tailwind CSS**, and **Recharts**. Designed with a clean modular architecture across backend services, validators, middleware, and frontend components, plus a **standalone Windows `.exe` installer**.
-
----
-
-## Key Features
-
-### Clinical & Operational Modules
-- **Hospital Command Dashboard**: Live KPI summary cards (Patients, Specialists, Admissions, Appointments, Lab Alerts, Revenue) and interactive Recharts visualizations (Gender Split, Admissions by Department, Top Diagnoses, 12-Month Registration & Admission Trends).
-- **Patient 360° Record View**: Unified patient timeline with Demographics, Emergency Contacts, Insurance Coverage, **Vital Signs Trend Chart** (Heart Rate & SpO2), Medical Visits, Lab Results, Admissions (with one-click Discharge & automatic Length-of-Stay calculation), Prescriptions, Appointments, Billing, and **Print 360 Summary**.
-- **Appointments & Scheduling**: Outpatient, Follow-up, Emergency, Telehealth, and Diagnostic appointment booking with status workflow (`Scheduled` → `Confirmed` → `Completed` / `Cancelled`).
-- **Billing & Invoices**: Multi-line itemized hospital invoices (`Consultation`, `Room & Bed`, `Laboratory`, `Pharmacy`, `Procedure`), automatic total and `Paid`/`Partial`/`Pending` computation, payment method tracking, and revenue analytics.
-- **Doctors Directory**: Manage specialists, qualifications, consultation fees, cabin assignments, and availability status.
-- **Medical Records, Laboratory & Prescriptions**: Full CRUD workflows with searchable patient selection across large datasets (`PatientSelector`) and **CSV / JSON export**.
-
-### Analytics & Big Data Pipelines
-- Server-side **MongoDB Aggregation Pipelines** (`$facet`, `$bucket`, `$group`, `$match`, `$dateToString`, `$round`) powering multi-dimensional filtering across **Gender**, **Age Group**, **Department**, **Diagnosis**, **Doctor**, **Admission Status**, **City**, and **Date Range**.
-- **Database Architecture Inspector** (`DB Inspector` in the top navbar) displaying live collection document counts, sample `$facet`/`$bucket` pipelines, and active MongoDB index rules.
-
-### UI/UX & Accessibility
-- **Light / Dark / System Theme**: Respects OS `prefers-color-scheme` with FOUC-prevention `<meta name="color-scheme">` and a 3-state selector in Account Settings plus quick navbar toggle.
-- **Native Top-Layer `<dialog>` Modals & Mobile Drawer**: Built with native `<dialog>` (`showModal()`, `closedby="any"` + fallback, `overscroll-behavior: contain`, `Esc` support, and focus restoration).
-- **Quick Search (`Ctrl+K`)**: Instant modal search across patients and doctors from anywhere in the app.
-- **Role-Aware Portal**: Distinct views for **Admin**, **Doctor**, and **Patient** accounts, including self-service **Patient Sign Up** and password management.
+An AI-assisted, security-hardened **Enterprise Hospital Information Management System (HIMS)** built with **MongoDB Aggregation Pipelines**, **Express.js**, **Socket.IO**, **React 18**, **Tailwind CSS**, and **Recharts**. Features modular backend controllers/models/routes, interactive **Swagger/OpenAPI** docs, **Docker + GitHub Actions CI/CD**, and a **standalone Windows `.exe` installer** with setup wizard, diagnostics, and system tray companion.
 
 ---
 
-## Security Hardening
+## Key Enterprise Features (v3.0.0)
 
-All endpoints and client utilities are hardened against common web and NoSQL vulnerabilities:
-- **NoSQL Injection & Prototype Pollution Defense**: Global `mongoose.set('sanitizeFilter', true)` combined with recursive request sanitization stripping `$`-prefixed operators, dotted keys, and `__proto__`/`constructor`/`prototype`.
-- **ReDoS & Regex Injection Prevention**: All search queries escape RegExp metacharacters and enforce bounded query lengths (`utils/regexHelper.js`).
-- **Mass Assignment Protection**: Every `create` and `update` controller uses explicit field whitelisting (`pickAllowedFields`) instead of raw `Object.assign(doc, req.body)`.
-- **Privilege Escalation Prevention & RBAC**: Public `/api/auth/register` is strictly locked to the `patient` role; staff creation requires `admin` authorization; write/delete routes enforce `admin`/`doctor` RBAC; `patient` users are isolated to their own linked records.
-- **HTTP Security & Rate Limiting**: Configured `helmet` CSP/security headers, strict CORS origin checks, `100kb` payload caps, `express-rate-limit` on `/api` and `/api/auth`, and CSV formula-injection neutralization (`utils/exportCsv.js`).
-- **Secret Hygiene**: Zero hardcoded credentials or fallback JWT secrets in source code; ephemeral cryptographic fallback in dev/test and explicit `.env` configuration.
+### 1. Clinical AI & Patient Engagement
+- **AI Clinical Decision Support System (CDSS)**: Analyzes patient history, chronic conditions, allergies, vital signs, and lab reports to compute composite clinical risk scores, red flags, and preliminary differential diagnosis/workup suggestions.
+- **Research AI Medical Imaging Assist**: Experimental X-Ray, CT Scan, and MRI evaluation module with explicit clinical disclaimer clarifying non-diagnostic decision support.
+- **AI Medical Assistant Chatbot**: Context-aware floating chatbot helping patients and staff query upcoming appointments, digital prescriptions, lab reports, billing invoices, and hospital services.
+- **WebRTC Video Telemedicine**: Peer-to-peer doctor-patient video consultations powered by Socket.IO signaling, live consultation chat, and integrated digital e-prescriptions.
+
+### 2. Core Clinical & Hospital Operations
+- **Electronic Health Record (EHR) Vault**: Chronological clinical archive supporting discharge summaries, scanned prescriptions, medical certificates, and time-limited inter-hospital sharing tokens.
+- **Pharmacy Management**: Medicine inventory, batch numbers, expiry-date monitoring, low-stock alerts, supplier management, purchase orders with auto-restock on receipt, drug-interaction/allergy screening, and automated GST invoice billing.
+- **Laboratory Information Management System (LIMS)**: Test booking, barcode sample identification (`SMP-...`), multi-stage workflow (`Booked` → `Sample Collected` → `Processing` → `Completed` → `Verified`), critical alerts, and CSV export.
+- **Appointments & Queue Management**: Doctor-wise slot availability checker, queue tokens, estimated wait times, waitlist flags, recurring follow-ups, multi-channel reminder logs, and Telehealth video room links.
+- **Inpatient Ward & ICU Management**: Bed allocation grid, ventilator/cardiac monitor tracking, occupancy analytics, and bedside nursing/physician progress notes.
+- **Emergency & Ambulance (EMS)**: ESI-1 to ESI-4 priority triage queue, rapid intake, emergency contact notification flags, and ambulance fleet ETA tracking.
+- **Staff & HR Management**: Doctors, nurses, technicians, pharmacists, and admin employee directories, clock-in/out attendance tracking, shift schedules, leave requests/approvals, and performance scores.
+- **Expanded Billing & Insurance**: GST calculations, cashless & standard insurance claims tracking, online payment gateway simulation, refunds, and printable GST invoices.
+- **Biomedical Assets, Digital Consents & Grievances**: Equipment maintenance logs, digital patient consent authorizations & privacy toggles, feedback ratings, and grievance resolution tickets.
+
+### 3. Big Data Analytics, Multi-Branch & Real-Time Sync
+- **Predictive Big Data Forecasting**: Linear admission & revenue projections, disease outbreak surveillance signals, bed occupancy forecasts, and readmission risk scoring, alongside multi-dimensional MongoDB aggregation dashboards (`$facet`, `$bucket`, `$group`).
+- **No-Code Custom Report Builder**: Visual aggregation query builder across 8 MongoDB collections with Recharts visualization, CSV export, Excel (`.xls`) export, and printable PDF reports.
+- **Multi-Hospital Network & Referrals**: Super-admin branch management, consolidated KPIs, and inter-hospital patient referrals.
+- **Real-Time Socket.IO Event Stream**: Live admissions, bed updates, critical lab alerts, emergency triage broadcasts, appointment changes, and hospital notification centre.
+
+### 4. Enterprise Security & Platform Engineering
+- **Authentication & Access Control**: Two-Factor Authentication (RFC-6238 TOTP), Email OTP verification, refresh-token rotation, active device session management/revocation, 30-minute inactivity auto-logout, and fine-grained permissions across `super_admin`, `admin`, `doctor`, `nurse`, `pharmacist`, `lab_tech`, and `patient`.
+- **Encryption, Backups & Audit Trails**: AES-256-GCM field-level encryption for sensitive clinical notes, AES-256-GCM encrypted backup/restore with dry-run verification, data retention archival, and clinical audit trails.
+- **Hardening & API Docs**: `mongoose.set('sanitizeFilter', true)` + `mongoose.trusted(...)`, NoSQL/ReDoS/mass-assignment guards, `helmet`, rate limiting, Redis + in-memory cache adapter, background maintenance jobs, monitoring metrics, and OpenAPI 3.0.3 Swagger UI at `/api/docs`.
+- **Multilingual UI & Accessibility**: Live **English (`en`)**, **Kannada (`kn`)**, and **Hindi (`hi`)** interface switching, semantic `<dialog>` modals, and 3-state Light/Dark/System theme.
 
 ---
 
@@ -42,136 +41,86 @@ All endpoints and client utilities are hardened against common web and NoSQL vul
 
 ```text
 Smart-Hospital-Patient-Record-Analytics/
+├── .github/workflows/ci.yml      # GitHub Actions CI/CD (audit, backend/frontend tests, Vite build)
+├── Dockerfile & docker-compose.yml # Full-stack containerization (App + MongoDB 8 + Redis 7)
 ├── backend/
-│   ├── config/
-│   │   ├── constants.js          # Domain enums (departments, diagnoses, statuses)
-│   │   ├── db.js                 # MongoDB connection & sanitizeFilter setup
-│   │   └── env.js                # Environment loader & JWT secret management
-│   ├── controllers/              # Route handlers (auth, patients, doctors, clinical, billing, analytics)
-│   ├── middleware/
-│   │   ├── authMiddleware.js     # JWT Bearer verification
-│   │   ├── errorMiddleware.js    # Centralized error formatting
-│   │   ├── rateLimitMiddleware.js# Auth & API rate limiters
-│   │   ├── roleMiddleware.js     # RBAC authorization guard
-│   │   ├── securityMiddleware.js # Helmet headers, NoSQL sanitizer, ObjectId validator
-│   │   └── validateMiddleware.js # Schema validation runner
-│   ├── models/                   # Mongoose schemas & compound indexes (9 collections)
-│   ├── routes/                   # Modular Express routers
-│   ├── seed/seeder.js            # Synthetic healthcare dataset generator
-│   ├── standalone/launcher.js    # Standalone executable server + browser launcher
-│   ├── tests/                    # Node test runner unit + integration + security tests
-│   ├── utils/                    # idGenerator, logger, queryHelper, regexHelper
-│   ├── validators/               # Input validation rules per domain
-│   ├── app.js                    # Express app factory (testable without port binding)
-│   └── server.js                 # Server bootstrap & default user initialization
+│   ├── config/                   # Enums/permissions, MongoDB db.js, env loader
+│   ├── controllers/              # 18 modular controllers (AI, EHR, Pharmacy, LIMS, Inpatient, EMS, etc.)
+│   ├── docs/openapi.js           # OpenAPI 3.0.3 specification (/api/docs)
+│   ├── jobs/scheduler.js         # Background inventory & appointment sweeps
+│   ├── middleware/               # Auth, RBAC/permissions, auditTrail, rate limiter, sanitization
+│   ├── models/                   # 23 indexed Mongoose schemas
+│   ├── realtime/socketServer.js  # Socket.IO real-time hub & WebRTC signaling
+│   ├── routes/                   # 18 modular Express routers
+│   ├── seed/seeder.js            # Enterprise HIMS synthetic dataset generator
+│   ├── standalone/launcher.js    # Standalone .exe server (--setup, --diagnose, --tray, --check-updates)
+│   ├── tests/                    # Node test runner unit + v2/v3 integration suites (21 tests)
+│   └── utils/                    # AES-256-GCM & TOTP cryptoHelper, cacheManager, metricsTracker, regexHelper
 ├── frontend/
 │   ├── src/
-│   │   ├── components/           # Native <dialog> Modals, Navbar, Sidebar, FiltersBar, KpiCard, etc.
-│   │   ├── constants/            # Shared hospital options & chart palettes
-│   │   ├── context/              # AuthContext, ThemeContext, ToastContext
-│   │   ├── layouts/              # MainLayout with skip-link & mobile drawer state
-│   │   ├── pages/                # Dashboard, Patients, PatientDetails, Appointments, Billing, Analytics, etc.
-│   │   ├── services/             # Modular Axios API clients per resource
-│   │   ├── tests/                # Vitest + React Testing Library suites
-│   │   └── utils/                # CSV export, formatters, validators
+│   │   ├── components/           # Native <dialog> Modals, Navbar, Sidebar, ChatbotWidget, PatientSelector
+│   │   ├── context/              # AuthContext, ThemeContext, ToastContext, I18nContext, SocketContext
+│   │   ├── i18n/                 # English, Kannada, Hindi translation dictionaries
+│   │   ├── pages/                # 19 modular clinical, operational & admin views
+│   │   ├── services/             # Modular Axios API clients with auto refresh-token rotation
+│   │   └── tests/                # Vitest + React Testing Library suites (13 tests)
 │   └── vite.config.js
-├── installer/
-│   ├── build-installer.ps1       # Builds SmartHospital.exe (Node SEA) & SmartHospital-Setup.exe
-│   ├── install.bat               # Windows installer script (%LOCALAPPDATA%\SmartHospital + Desktop shortcut)
-│   ├── README-INSTALL.txt        # End-user installation guide
-│   └── README.md                 # Installer build documentation
-└── package.json                  # Unified root scripts (dev, build, start, test, build:installer)
+└── installer/
+    ├── build-installer.ps1       # Builds SmartHospital.exe (Node SEA) & SmartHospital-Setup.exe
+    ├── install.bat               # Windows installer (%LOCALAPPDATA%\SmartHospital + Desktop shortcuts)
+    └── tray.ps1                  # Windows System Tray companion
 ```
 
 ---
 
-## Technology Stack
+## Localhost & Docker Quick Start
 
-| Layer | Technologies |
-| :--- | :--- |
-| **Frontend** | React 18, Vite 8, Tailwind CSS 3, React Router 7, Recharts, Lucide React, Axios |
-| **Backend** | Node.js 22, Express 4, Mongoose 8, JSON Web Tokens (`jsonwebtoken`), BcryptJS |
-| **Security** | Helmet, Express Rate Limit, Custom NoSQL & ReDoS Sanitizers, RBAC Middleware |
-| **Database** | MongoDB (Local or Atlas) across 9 indexed collections |
-| **Testing** | Node.js Test Runner (`node --test`), Supertest, Vitest, React Testing Library |
-| **Packaging** | `esbuild`, Node.js Single Executable Application (SEA), `postject`, Windows `iexpress` |
+### Option A: Localhost Development
+1. Copy `backend/.env.example` to `backend/.env` and ensure MongoDB (`127.0.0.1:27017`) is running.
+2. Install dependencies & seed synthetic hospital data:
+   ```bash
+   npm run install:all
+   npm run seed
+   ```
+3. Run development servers (`http://localhost:3000` UI + `http://localhost:5000` API):
+   ```bash
+   npm run dev
+   ```
+4. Or run the unified production build locally on `http://localhost:5000`:
+   ```bash
+   npm run build
+   npm start
+   ```
 
----
-
-## Localhost Setup & Development
-
-### Prerequisites
-- **Node.js** v20+ (v22 recommended)
-- **MongoDB** running locally (`mongodb://127.0.0.1:27017`) or a MongoDB Atlas connection string
-
-### 1. Configure Environment Variables
-Copy `backend/.env.example` to `backend/.env` and customize values:
-```env
-PORT=5000
-NODE_ENV=development
-MONGO_URI=mongodb://127.0.0.1:27017/smart_hospital
-JWT_SECRET=replace_with_a_64_char_random_hex_secret
-CORS_ORIGIN=http://localhost:3000,http://127.0.0.1:3000,http://localhost:5000
-SEED_PATIENTS_COUNT=200
-```
-
-### 2. Install Dependencies
+### Option B: Docker Compose (App + MongoDB + Redis)
 ```bash
-npm run install:all
+docker compose up --build -d
 ```
 
-### 3. Seed Synthetic Hospital Data
-```bash
-npm run seed
-```
-*(Populates patients, doctors, medical visits, lab results, admissions, prescriptions, appointments, and invoices.)*
-
-### 4. Run in Development Mode
-```bash
-npm run dev
-```
-- **Frontend**: `http://localhost:3000`
-- **Backend API**: `http://localhost:5000`
-- **Health Check**: `http://localhost:5000/api/health`
-
-### 5. Run Unified Production Build Locally
-```bash
-npm run build
-npm start
-```
-Serves both the compiled React UI and Express REST API together at `http://localhost:5000`.
-
----
-
-## Standalone Windows `.exe` Installation
-
-You can package the entire full-stack application as a standalone Windows `.exe` folder and installer:
-
+### Option C: Standalone Windows `.exe` Installer
+Build the portable standalone folder and self-extracting Windows installer:
 ```powershell
 npm run build:installer
 ```
+Outputs:
+- `installer/output/SmartHospital-Standalone/SmartHospital.exe`
+- `installer/output/SmartHospital-Setup.exe` (installs to `%LOCALAPPDATA%\SmartHospital` with Desktop shortcuts for **Smart Hospital HIMS**, **Setup Wizard**, and **DB Diagnostics**).
 
-This creates:
-- `installer/output/SmartHospital-Standalone/SmartHospital.exe` — Portable standalone executable + `public/` frontend assets.
-- `installer/output/SmartHospital-Setup.exe` — Self-extracting Windows installer that installs to `%LOCALAPPDATA%\SmartHospital`, creates a **Smart Hospital** Desktop shortcut, and launches `http://localhost:5000` automatically.
+Supported CLI flags for `SmartHospital.exe`:
+- `--setup`: Interactive wizard for Port, MongoDB URI, Redis Host, Backup directory, and DB initialization.
+- `--diagnose`: Connectivity and latency check for MongoDB and Redis.
+- `--tray`: Launch alongside Windows System Tray menu (`tray.ps1`).
+- `--check-updates`: Check GitHub Releases for newer versions.
 
 ---
 
 ## Testing & Security Verification
 
 ```bash
-# Run all backend unit, integration, and security tests (15 tests)
-npm run test:backend
-
-# Run all frontend utility and component tests (10 tests)
-npm run test:frontend
-
-# Run full test suite
-npm test
-
-# Dependency vulnerability audits
-npm --prefix backend audit
-npm --prefix frontend audit
+npm run test:backend    # 21 backend unit, integration & HIMS v3.0 security tests
+npm run test:frontend   # 13 frontend Vitest & accessibility component tests
+npm test                # Full test suite
+npm --prefix backend audit && npm --prefix frontend audit
 ```
 
 ---
@@ -180,9 +129,10 @@ npm --prefix frontend audit
 
 | Role | Email | Password | Access Scope |
 | :--- | :--- | :--- | :--- |
-| **System Admin** | `admin@smarthospital.com` | `admin123` | Full CRUD, Deletes, Staff Management, Analytics |
-| **Doctor** | `doctor@smarthospital.com` | `doctor123` | Clinical CRUD, Admissions, Labs, Rx, Billing, Analytics |
-| **Patient** | `patient@smarthospital.com` | `patient123` | Personal 360 Record, Own Appointments, Labs, Rx, Invoices |
+| **Super Admin** | `superadmin@smarthospital.com` | `superadmin123` | Multi-Branch HQ, System Backups, Audits, Full Access |
+| **Hospital Admin** | `admin@smarthospital.com` | `admin123` | Full CRUD, Deletes, Staff Management, Analytics |
+| **Doctor** | `doctor@smarthospital.com` | `doctor123` | AI CDSS, EHR, Labs, Admissions, Rx, Telemedicine, Billing |
+| **Patient** | `patient@smarthospital.com` | `patient123` | Patient Portal, Telemedicine, Labs, Rx, Consents, Invoices |
 
 ---
 

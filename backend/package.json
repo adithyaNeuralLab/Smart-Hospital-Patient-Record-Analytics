@@ -1,6 +1,6 @@
 {
   "name": "smart-hospital-backend",
-  "version": "1.0.0",
+  "version": "3.0.0",
   "description": "Backend API for Smart Hospital Patient Record & Analytics System using MongoDB",
   "main": "server.js",
   "type": "commonjs",
@@ -18,7 +18,9 @@
     "express-rate-limit": "^8.7.5",
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.2",
-    "mongoose": "^8.4.1"
+    "mongoose": "^8.4.1",
+    "socket.io": "^4.8.4",
+    "swagger-ui-express": "^5.0.1"
   },
   "devDependencies": {
     "supertest": "^7.3.2"

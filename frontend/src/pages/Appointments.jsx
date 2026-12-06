@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { getAppointmentsApi, updateAppointmentApi, deleteAppointmentApi } from '../services/api';
+import { useNavigate } from 'react-router-dom';
+import { getAppointmentsApi, getDoctorAvailabilityApi, updateAppointmentApi, deleteAppointmentApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import AppointmentModal from '../components/AppointmentModal';
@@ -10,11 +11,13 @@ import EmptyState from '../components/EmptyState';
 import { DEPARTMENTS, APPOINTMENT_STATUSES, APPOINTMENT_TYPES } from '../constants/hospitalData';
 import { exportToCsv } from '../utils/exportCsv';
 import { formatDate, formatPatientName } from '../utils/formatters';
-import { CalendarClock, Search, Plus, Edit, Trash2, RotateCcw, Check, Download } from 'lucide-react';
+import { CalendarClock, Search, Plus, Edit, Trash2, RotateCcw, Check, Download, Video } from 'lucide-react';
 
 const Appointments = () => {
+  const navigate = useNavigate();
   const { showToast } = useToast();
   const { isAdmin, isStaff, user } = useAuth();
+  const [slotCheck, setSlotCheck] = useState({ doctorName: 'Dr. Sunita Rao', date: new Date().toISOString().split('T')[0], data: null });
 
   const [appointments, setAppointments] = useState([]);
   const [page, setPage] = useState(1);
@@ -77,6 +80,15 @@ const Appointments = () => {
     }
   };
 
+  const checkDoctorSlots = async () => {
+    try {
+      const res = await getDoctorAvailabilityApi({ doctorName: slotCheck.doctorName, date: slotCheck.date });
+      setSlotCheck((prev) => ({ ...prev, data: res.data }));
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to check slots', 'error');
+    }
+  };
+
   const handleExport = () => {
     exportToCsv(
       'appointments.csv',
@@ -126,6 +138,46 @@ const Appointments = () => {
             <Plus className="h-4 w-4" aria-hidden="true" />
             <span>Book Appointment</span>
           </button>
+        </div>
+      </div>
+
+      {/* Doctor Availability Bar */}
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold text-slate-700 dark:text-slate-200">Doctor Calendar & Slot Availability:</span>
+            <input
+              aria-label="Doctor name for slot check"
+              value={slotCheck.doctorName}
+              onChange={(e) => setSlotCheck({ ...slotCheck, doctorName: e.target.value })}
+              className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1 text-xs"
+            />
+            <input
+              aria-label="Date for slot check"
+              type="date"
+              value={slotCheck.date}
+              onChange={(e) => setSlotCheck({ ...slotCheck, date: e.target.value })}
+              className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1 text-xs"
+            />
+            <button type="button" onClick={checkDoctorSlots} className="rounded-lg bg-sky-600 px-3 py-1 font-semibold text-white">
+              Check Slots
+            </button>
+          </div>
+          {slotCheck.data && (
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="text-slate-500 mr-1">Est. Wait: {slotCheck.data.estimatedWaitMinutes} min</span>
+              {slotCheck.data.slots?.map((s) => (
+                <span
+                  key={s.timeSlot}
+                  className={`rounded-md px-2 py-0.5 font-semibold ${
+                    s.available ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-rose-500/15 text-rose-600 line-through'
+                  }`}
+                >
+                  {s.timeSlot}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
@@ -200,7 +252,7 @@ const Appointments = () => {
             <table className="w-full text-left text-xs">
               <thead className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/70 font-semibold uppercase text-slate-500 dark:text-slate-400">
                 <tr>
-                  <th scope="col" className="px-4 py-3">ID</th>
+                  <th scope="col" className="px-4 py-3">ID & Token</th>
                   <th scope="col" className="px-4 py-3">Patient</th>
                   <th scope="col" className="px-4 py-3">Doctor & Dept</th>
                   <th scope="col" className="px-4 py-3">Date & Slot</th>
@@ -212,8 +264,13 @@ const Appointments = () => {
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {appointments.map((apt) => (
                   <tr key={apt._id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
-                    <td className="px-4 py-3 font-mono font-bold text-hospital-700 dark:text-hospital-400">
-                      {apt.appointmentId}
+                    <td className="px-4 py-3">
+                      <div className="font-mono font-bold text-hospital-700 dark:text-hospital-400">{apt.appointmentId}</div>
+                      {apt.queueToken && (
+                        <div className="text-[10px] text-slate-500">
+                          Token {apt.queueToken} · ~{apt.estimatedWaitMinutes || 15}m wait
+                        </div>
+                      )}
                     </td>
                     <td className="px-4 py-3 font-semibold text-slate-900 dark:text-slate-100">
                       {formatPatientName(apt.patientId)}
@@ -230,6 +287,15 @@ const Appointments = () => {
                     <td className="px-4 py-3"><StatusBadge status={apt.status} /></td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-1.5">
+                        {apt.type === 'Telehealth' && (
+                          <button
+                            type="button"
+                            onClick={() => navigate('/telemedicine')}
+                            className="inline-flex items-center gap-1 rounded-lg bg-purple-50 dark:bg-purple-950/60 px-2 py-1 text-[11px] font-semibold text-purple-700 dark:text-purple-300"
+                          >
+                            <Video className="h-3 w-3" aria-hidden="true" /> Video
+                          </button>
+                        )}
                         {isStaff && apt.status === 'Scheduled' && (
                           <button
                             type="button"

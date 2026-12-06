@@ -1,7 +1,9 @@
-import React, { createContext, useContext, useState } from 'react';
-import { loginApi, registerApi } from '../services/api';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { loginApi, registerApi, revokeSessionApi } from '../services/api';
 
 const AuthContext = createContext();
+
+const INACTIVITY_LIMIT_MS = 30 * 60 * 1000; // 30 minutes auto-logout
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(() => {
@@ -15,14 +17,36 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  const login = async (email, password) => {
+  const persistUser = useCallback((userData) => {
+    setUser(userData);
+    if (userData) {
+      localStorage.setItem('smart_hospital_user', JSON.stringify(userData));
+    } else {
+      localStorage.removeItem('smart_hospital_user');
+    }
+  }, []);
+
+  const updateUser = useCallback((partial) => {
+    setUser((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, ...partial };
+      localStorage.setItem('smart_hospital_user', JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
+  const login = async (email, password, totpCode) => {
     setLoading(true);
     setError(null);
     try {
-      const response = await loginApi({ email, password });
+      const payload = totpCode ? { email, password, totpCode } : { email, password };
+      const response = await loginApi(payload);
       const userData = response.data;
-      setUser(userData);
-      localStorage.setItem('smart_hospital_user', JSON.stringify(userData));
+      if (userData?.requiresTwoFactor) {
+        setLoading(false);
+        return userData;
+      }
+      persistUser(userData);
       setLoading(false);
       return userData;
     } catch (err) {
@@ -39,8 +63,7 @@ export const AuthProvider = ({ children }) => {
     try {
       const response = await registerApi(userDataInput);
       const userData = response.data;
-      setUser(userData);
-      localStorage.setItem('smart_hospital_user', JSON.stringify(userData));
+      persistUser(userData);
       setLoading(false);
       return userData;
     } catch (err) {
@@ -51,10 +74,39 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const logout = () => {
-    setUser(null);
-    localStorage.removeItem('smart_hospital_user');
-  };
+  const logout = useCallback(() => {
+    const currentSessionId = user?.sessionId;
+    if (currentSessionId) {
+      revokeSessionApi(currentSessionId).catch(() => {});
+    }
+    persistUser(null);
+  }, [user?.sessionId, persistUser]);
+
+  // Automatic logout after 30 minutes of user inactivity
+  useEffect(() => {
+    if (!user) return undefined;
+    let timerId;
+    const resetTimer = () => {
+      clearTimeout(timerId);
+      timerId = setTimeout(() => {
+        persistUser(null);
+        if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+          window.location.href = '/login';
+        }
+      }, INACTIVITY_LIMIT_MS);
+    };
+
+    const events = ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'];
+    events.forEach((evt) => window.addEventListener(evt, resetTimer, { passive: true }));
+    resetTimer();
+
+    return () => {
+      clearTimeout(timerId);
+      events.forEach((evt) => window.removeEventListener(evt, resetTimer));
+    };
+  }, [user, persistUser]);
+
+  const role = user?.role;
 
   return (
     <AuthContext.Provider
@@ -65,10 +117,15 @@ export const AuthProvider = ({ children }) => {
         login,
         register,
         logout,
-        isAdmin: user?.role === 'admin',
-        isDoctor: user?.role === 'doctor' || user?.role === 'admin',
-        isPatient: user?.role === 'patient',
-        isStaff: user?.role === 'admin' || user?.role === 'doctor',
+        updateUser,
+        isSuperAdmin: role === 'super_admin',
+        isAdmin: role === 'admin' || role === 'super_admin',
+        isDoctor: role === 'doctor' || role === 'admin' || role === 'super_admin',
+        isNurse: role === 'nurse',
+        isPharmacist: role === 'pharmacist',
+        isLabTech: role === 'lab_tech',
+        isPatient: role === 'patient',
+        isStaff: Boolean(role && role !== 'patient'),
       }}
     >
       {children}

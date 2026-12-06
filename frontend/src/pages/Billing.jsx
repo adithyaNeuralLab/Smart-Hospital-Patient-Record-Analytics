@@ -11,7 +11,7 @@ import EmptyState from '../components/EmptyState';
 import { INVOICE_STATUSES, PAYMENT_METHODS } from '../constants/hospitalData';
 import { exportToCsv } from '../utils/exportCsv';
 import { formatCurrency, formatDate, formatPatientName } from '../utils/formatters';
-import { Receipt, Search, Plus, Edit, Trash2, CheckCircle, IndianRupee, Clock, Download } from 'lucide-react';
+import { Receipt, Search, Plus, Edit, Trash2, CheckCircle, IndianRupee, Clock, Download, Printer } from 'lucide-react';
 
 const Billing = () => {
   const { showToast } = useToast();
@@ -55,7 +55,10 @@ const Billing = () => {
 
   const handleMarkPaid = async (inv) => {
     try {
-      await updateInvoiceApi(inv._id, { paidAmount: inv.totalAmount, status: 'Paid' });
+      const payload = isStaff
+        ? { paidAmount: inv.totalAmount, status: 'Paid' }
+        : { payOnline: true };
+      await updateInvoiceApi(inv._id, payload);
       showToast(`Invoice ${inv.invoiceId} marked as Paid!`, 'success');
       fetchInvoices();
     } catch (err) {
@@ -190,9 +193,9 @@ const Billing = () => {
                   <th scope="col" className="px-4 py-3">Invoice ID</th>
                   <th scope="col" className="px-4 py-3">Patient</th>
                   <th scope="col" className="px-4 py-3">Items</th>
-                  <th scope="col" className="px-4 py-3">Total</th>
+                  <th scope="col" className="px-4 py-3">Total & GST</th>
                   <th scope="col" className="px-4 py-3">Paid</th>
-                  <th scope="col" className="px-4 py-3">Method</th>
+                  <th scope="col" className="px-4 py-3">Method & Claim</th>
                   <th scope="col" className="px-4 py-3">Status</th>
                   <th scope="col" className="px-4 py-3">Issued</th>
                   <th scope="col" className="px-4 py-3 text-right">Actions</th>
@@ -210,25 +213,43 @@ const Billing = () => {
                     <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
                       {inv.items?.length || 0} item(s)
                     </td>
-                    <td className="px-4 py-3 font-bold text-slate-900 dark:text-white">
-                      {formatCurrency(inv.totalAmount)}
+                    <td className="px-4 py-3">
+                      <div className="font-bold text-slate-900 dark:text-white">{formatCurrency(inv.totalAmount)}</div>
+                      {inv.gstAmount > 0 && (
+                        <div className="text-[10px] text-slate-400">Incl. GST {formatCurrency(inv.gstAmount)}</div>
+                      )}
                     </td>
                     <td className="px-4 py-3 font-semibold text-emerald-700 dark:text-emerald-400">
                       {formatCurrency(inv.paidAmount)}
                     </td>
-                    <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{inv.paymentMethod}</td>
+                    <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
+                      <div>{inv.paymentMethod}</div>
+                      {inv.insuranceClaim?.claimStatus && inv.insuranceClaim.claimStatus !== 'None' && (
+                        <div className="text-[10px] text-sky-600 dark:text-sky-400 font-semibold">
+                          Claim: {inv.insuranceClaim.claimStatus} {inv.insuranceClaim.isCashless ? '(Cashless)' : ''}
+                        </div>
+                      )}
+                    </td>
                     <td className="px-4 py-3"><StatusBadge status={inv.status} /></td>
                     <td className="px-4 py-3 text-slate-500">{formatDate(inv.issuedDate)}</td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-1.5">
-                        {isStaff && inv.status !== 'Paid' && (
+                        <button
+                          type="button"
+                          onClick={() => window.print()}
+                          aria-label={`Print GST invoice ${inv.invoiceId}`}
+                          className="no-print rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700"
+                        >
+                          <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                        {inv.status !== 'Paid' && (
                           <button
                             type="button"
                             onClick={() => handleMarkPaid(inv)}
                             className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 px-2 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100"
                           >
                             <CheckCircle className="h-3 w-3" aria-hidden="true" />
-                            Pay Full
+                            {isStaff ? 'Pay Full' : 'Pay Online'}
                           </button>
                         )}
                         {isStaff && (

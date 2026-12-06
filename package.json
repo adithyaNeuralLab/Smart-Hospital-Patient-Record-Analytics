@@ -1,6 +1,6 @@
 {
   "name": "smart-hospital-root",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "Smart Hospital Patient Record and Analytics System using MongoDB",
   "scripts": {
     "install:all": "npm install && npm install --prefix backend && npm install --prefix frontend",

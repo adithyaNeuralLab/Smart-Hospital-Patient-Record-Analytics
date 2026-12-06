@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { ROLES, LANGUAGES } = require('../config/constants');
 
 const userSchema = new mongoose.Schema(
   {
@@ -20,16 +21,48 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ['admin', 'doctor', 'patient'],
+      enum: ROLES,
       default: 'doctor',
     },
     department: {
       type: String,
       default: 'General Medicine',
     },
+    branchId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Branch',
+    },
+    permissions: {
+      type: [String],
+      default: [],
+    },
     patientId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Patient',
+    },
+    twoFactorEnabled: {
+      type: Boolean,
+      default: false,
+    },
+    twoFactorSecret: {
+      type: String,
+      default: '',
+    },
+    emailVerified: {
+      type: Boolean,
+      default: true,
+    },
+    emailOtpHash: {
+      type: String,
+      default: '',
+    },
+    emailOtpExpires: {
+      type: Date,
+    },
+    preferredLanguage: {
+      type: String,
+      enum: LANGUAGES,
+      default: 'en',
     },
   },
   {

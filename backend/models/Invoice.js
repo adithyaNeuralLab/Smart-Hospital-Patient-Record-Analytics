@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { INVOICE_STATUSES, PAYMENT_METHODS } = require('../config/constants');
+const { INVOICE_STATUSES, PAYMENT_METHODS, CLAIM_STATUSES } = require('../config/constants');
 
 const invoiceItemSchema = new mongoose.Schema(
   {
@@ -11,6 +11,7 @@ const invoiceItemSchema = new mongoose.Schema(
     },
     quantity: { type: Number, default: 1, min: 1 },
     unitPrice: { type: Number, required: true, min: 0 },
+    gstApplicable: { type: Boolean, default: false },
   },
   { _id: false }
 );
@@ -33,6 +34,10 @@ const invoiceSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Admission',
     },
+    branchId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Branch',
+    },
     items: {
       type: [invoiceItemSchema],
       validate: {
@@ -40,6 +45,9 @@ const invoiceSchema = new mongoose.Schema(
         message: 'At least one billing line item is required',
       },
     },
+    subtotal: { type: Number, default: 0, min: 0 },
+    gstRate: { type: Number, default: 0, min: 0, max: 28 },
+    gstAmount: { type: Number, default: 0, min: 0 },
     totalAmount: {
       type: Number,
       required: true,
@@ -49,6 +57,15 @@ const invoiceSchema = new mongoose.Schema(
       type: Number,
       default: 0,
       min: 0,
+    },
+    refundAmount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    refundReason: {
+      type: String,
+      default: '',
     },
     status: {
       type: String,
@@ -60,6 +77,21 @@ const invoiceSchema = new mongoose.Schema(
       type: String,
       enum: PAYMENT_METHODS,
       default: 'Cash',
+    },
+    paymentGatewayRef: {
+      type: String,
+      default: '',
+    },
+    insuranceClaim: {
+      provider: { type: String, default: '' },
+      policyNumber: { type: String, default: '' },
+      cashless: { type: Boolean, default: false },
+      claimStatus: { type: String, enum: CLAIM_STATUSES, default: 'None' },
+      approvedAmount: { type: Number, default: 0 },
+    },
+    gstin: {
+      type: String,
+      default: '29AABCS1429B1ZS',
     },
     issuedDate: {
       type: Date,
@@ -80,17 +112,29 @@ const invoiceSchema = new mongoose.Schema(
   }
 );
 
-// Automatically compute totalAmount & status before saving
 invoiceSchema.pre('validate', function (next) {
   if (Array.isArray(this.items) && this.items.length > 0) {
-    this.totalAmount = this.items.reduce(
+    this.subtotal = this.items.reduce(
       (sum, item) => sum + (Number(item.quantity) || 1) * (Number(item.unitPrice) || 0),
       0
     );
+    const taxable = this.items.reduce(
+      (sum, item) =>
+        sum + (item.gstApplicable || item.category === 'Pharmacy' ? (Number(item.quantity) || 1) * (Number(item.unitPrice) || 0) : 0),
+      0
+    );
+    const rate = Number(this.gstRate) || 0;
+    this.gstAmount = Math.round((taxable * rate) / 100);
+    this.totalAmount = this.subtotal + this.gstAmount;
   }
+
   const paid = Number(this.paidAmount) || 0;
   const total = Number(this.totalAmount) || 0;
-  if (paid >= total && total > 0) {
+  const refunded = Number(this.refundAmount) || 0;
+
+  if (refunded > 0 && refunded >= paid) {
+    this.status = 'Refunded';
+  } else if (paid >= total && total > 0) {
     this.status = 'Paid';
   } else if (paid > 0 && paid < total) {
     this.status = 'Partial';

@@ -1,365 +1,269 @@
-import React, { useState, useEffect, useId } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Activity, Eye, EyeOff, ShieldCheck, Lock, UserPlus, LogIn, KeyRound } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { BLOOD_GROUPS, GENDERS } from '../constants/hospitalData';
-import { isValidEmail } from '../utils/validators';
-import {
-  Stethoscope,
-  Lock,
-  Mail,
-  ShieldAlert,
-  ArrowRight,
-  Database,
-  Eye,
-  EyeOff,
-  UserPlus,
-  LogIn,
-} from 'lucide-react';
 
 const Login = () => {
-  const location = useLocation();
-  const [mode, setMode] = useState(location.pathname === '/register' ? 'register' : 'login');
+  const { login, register, loading } = useAuth();
+  const { showToast } = useToast();
+  const navigate = useNavigate();
+
+  const [mode, setMode] = useState('login'); // 'login' | 'register'
+  const [requiresTwoFactor, setRequiresTwoFactor] = useState(false);
+  const [totpCode, setTotpCode] = useState('');
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-
-  // Patient registration fields
-  const [fullName, setFullName] = useState('');
-  const [age, setAge] = useState('28');
-  const [gender, setGender] = useState('Male');
-  const [bloodGroup, setBloodGroup] = useState('O+');
-  const [phone, setPhone] = useState('');
-  const [city, setCity] = useState('Mumbai');
-
-  const [touched, setTouched] = useState({});
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-
-  const { login, register } = useAuth();
-  const { showToast } = useToast();
-  const navigate = useNavigate();
-  const baseId = useId();
-
-  useEffect(() => {
-    document.title = mode === 'login' ? 'Sign In | Smart Hospital' : 'Patient Sign Up | Smart Hospital';
-  }, [mode]);
-
-  const emailError = touched.email && email && !isValidEmail(email) ? 'Please enter a valid email address.' : '';
-  const passwordError =
-    touched.password && mode === 'register' && password.length > 0 && password.length < 6
-      ? 'Password must be at least 6 characters.'
-      : '';
+  const [name, setName] = useState('');
+  const [formError, setFormError] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setTouched({ email: true, password: true });
-    setError('');
-
-    if (!isValidEmail(email)) {
-      setError('Please enter a valid email address.');
-      return;
-    }
-
-    if (mode === 'register' && password.length < 6) {
-      setError('Password must be at least 6 characters long.');
-      return;
-    }
-
-    setLoading(true);
+    setFormError('');
     try {
       if (mode === 'login') {
-        await login(email, password);
-        showToast('Signed in to Hospital System successfully!', 'success');
+        const res = await login(email, password, requiresTwoFactor ? totpCode : undefined);
+        if (res?.requiresTwoFactor) {
+          setRequiresTwoFactor(true);
+          showToast(res.message || 'Enter your 6-digit authenticator code', 'info');
+          return;
+        }
+        showToast(`Welcome back, ${res.name}`, 'success');
+        navigate(res.role === 'patient' ? '/portal' : '/', { replace: true });
       } else {
-        await register({
-          name: fullName,
-          email,
-          password,
-          age: Number(age) || 30,
-          gender,
-          bloodGroup,
-          phone,
-          city,
-        });
-        showToast('Patient account created! Welcome to Smart Hospital.', 'success');
+        const res = await register({ name, email, password });
+        showToast(`Account created for ${res.name}`, 'success');
+        navigate('/portal', { replace: true });
       }
-      navigate('/');
     } catch (err) {
-      setError(err.message || 'Authentication failed. Please verify your details.');
-      setLoading(false);
+      setFormError(err.message || 'Authentication failed');
     }
   };
 
-  const fillDemo = (demoEmail, demoPassword) => {
+  const quickFill = (demoEmail, demoPass) => {
     setMode('login');
+    setRequiresTwoFactor(false);
+    setTotpCode('');
+    setFormError('');
     setEmail(demoEmail);
-    setPassword(demoPassword);
-    setError('');
+    setPassword(demoPass);
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-800 via-slate-950 to-black">
-      <main className="w-full max-w-md">
-        <div className="text-center mb-6">
-          <div className="inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-hospital-600 text-white shadow-xl shadow-hospital-600/30 mb-3">
-            <Stethoscope className="h-8 w-8" aria-hidden="true" />
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-950 via-slate-900 to-sky-950 px-4 py-10 text-slate-100">
+      <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900/90 p-7 shadow-2xl backdrop-blur">
+        <div className="mb-6 flex items-center gap-3">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-cyan-500 text-white shadow-lg shadow-sky-500/25">
+            <Activity className="h-6 w-6" aria-hidden="true" />
           </div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">Smart Hospital Portal</h1>
-          <div className="inline-flex items-center gap-1.5 mt-1.5 rounded-full bg-emerald-950/70 px-3 py-0.5 text-[11px] text-emerald-300 border border-emerald-800/50">
-            <Database className="h-3 w-3" aria-hidden="true" />
-            <span>Patient Records & Real-Time Analytics</span>
+          <div>
+            <h1 className="text-xl font-bold tracking-tight text-white">Smart Hospital HIMS</h1>
+            <p className="text-xs text-slate-400">AI-Assisted Clinical Records & Big Data Analytics</p>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-6 sm:p-8 shadow-2xl backdrop-blur-xl">
-          {/* Mode Tabs */}
-          <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-800/80 p-1 mb-6" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'login'}
-              onClick={() => { setMode('login'); setError(''); }}
-              className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-all ${
-                mode === 'login' ? 'bg-hospital-600 text-white shadow' : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Sign In</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'register'}
-              onClick={() => { setMode('register'); setError(''); }}
-              className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-all ${
-                mode === 'register' ? 'bg-hospital-600 text-white shadow' : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Patient Sign Up</span>
-            </button>
-          </div>
+        <div className="mb-5 grid grid-cols-2 rounded-xl bg-slate-950/70 p-1 border border-slate-800" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'login'}
+            onClick={() => {
+              setMode('login');
+              setFormError('');
+            }}
+            className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${
+              mode === 'login' ? 'bg-sky-600 text-white shadow' : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <LogIn className="h-3.5 w-3.5" aria-hidden="true" /> Sign In
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'register'}
+            onClick={() => {
+              setMode('register');
+              setRequiresTwoFactor(false);
+              setFormError('');
+            }}
+            className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${
+              mode === 'register' ? 'bg-sky-600 text-white shadow' : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <UserPlus className="h-3.5 w-3.5" aria-hidden="true" /> Patient Sign Up
+          </button>
+        </div>
 
-          {error && (
-            <div role="alert" className="mb-5 flex items-center gap-2 rounded-xl bg-rose-500/10 p-3.5 text-xs text-rose-300 border border-rose-500/30">
-              <ShieldAlert className="h-4 w-4 shrink-0 text-rose-400" aria-hidden="true" />
-              <span>{error}</span>
+        {formError && (
+          <div role="alert" className="mb-4 rounded-xl border border-rose-500/40 bg-rose-950/50 px-3.5 py-2.5 text-xs text-rose-200">
+            {formError}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {mode === 'register' && (
+            <div>
+              <label htmlFor="auth-name" className="block text-xs font-medium text-slate-300 mb-1">
+                Full Name
+              </label>
+              <input
+                id="auth-name"
+                type="text"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Aarav Sharma"
+                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-sky-500 focus:outline-none"
+              />
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-            {mode === 'register' && (
-              <>
-                <div>
-                  <label htmlFor={`${baseId}-name`} className="block text-xs font-medium text-slate-300 mb-1">
-                    Full Name *
-                  </label>
-                  <input
-                    id={`${baseId}-name`}
-                    type="text"
-                    required
-                    autoComplete="name"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="e.g. Aarav Sharma"
-                    className="w-full rounded-xl border border-slate-700 bg-slate-800/80 px-3.5 py-2.5 text-xs text-white placeholder-slate-500"
-                  />
-                </div>
-
-                <div className="grid grid-cols-3 gap-3">
-                  <div>
-                    <label htmlFor={`${baseId}-age`} className="block text-xs font-medium text-slate-300 mb-1">
-                      Age
-                    </label>
-                    <input
-                      id={`${baseId}-age`}
-                      type="number"
-                      min={0}
-                      max={130}
-                      value={age}
-                      onChange={(e) => setAge(e.target.value)}
-                      className="w-full rounded-xl border border-slate-700 bg-slate-800/80 px-3 py-2 text-xs text-white"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor={`${baseId}-gender`} className="block text-xs font-medium text-slate-300 mb-1">
-                      Gender
-                    </label>
-                    <select
-                      id={`${baseId}-gender`}
-                      value={gender}
-                      onChange={(e) => setGender(e.target.value)}
-                      className="w-full rounded-xl border border-slate-700 bg-slate-800/80 px-2.5 py-2 text-xs text-white"
-                    >
-                      {GENDERS.map((g) => (
-                        <option key={g} value={g}>{g}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label htmlFor={`${baseId}-bg`} className="block text-xs font-medium text-slate-300 mb-1">
-                      Blood
-                    </label>
-                    <select
-                      id={`${baseId}-bg`}
-                      value={bloodGroup}
-                      onChange={(e) => setBloodGroup(e.target.value)}
-                      className="w-full rounded-xl border border-slate-700 bg-slate-800/80 px-2.5 py-2 text-xs text-white"
-                    >
-                      {BLOOD_GROUPS.map((b) => (
-                        <option key={b} value={b}>{b}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label htmlFor={`${baseId}-phone`} className="block text-xs font-medium text-slate-300 mb-1">
-                      Phone
-                    </label>
-                    <input
-                      id={`${baseId}-phone`}
-                      type="tel"
-                      autoComplete="tel"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="9820012345"
-                      className="w-full rounded-xl border border-slate-700 bg-slate-800/80 px-3 py-2 text-xs text-white placeholder-slate-500"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor={`${baseId}-city`} className="block text-xs font-medium text-slate-300 mb-1">
-                      City
-                    </label>
-                    <input
-                      id={`${baseId}-city`}
-                      type="text"
-                      value={city}
-                      onChange={(e) => setCity(e.target.value)}
-                      className="w-full rounded-xl border border-slate-700 bg-slate-800/80 px-3 py-2 text-xs text-white"
-                    />
-                  </div>
-                </div>
-              </>
-            )}
-
-            <div>
-              <label htmlFor={`${baseId}-email`} className="block text-xs font-medium text-slate-300 mb-1.5">
-                Email Address *
-              </label>
-              <div className="relative">
-                <Mail className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" aria-hidden="true" />
+          {!requiresTwoFactor ? (
+            <>
+              <div>
+                <label htmlFor="auth-email" className="block text-xs font-medium text-slate-300 mb-1">
+                  Email Address
+                </label>
                 <input
-                  id={`${baseId}-email`}
+                  id="auth-email"
                   type="email"
                   required
                   autoComplete="email"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  aria-invalid={Boolean(emailError)}
-                  aria-describedby={emailError ? `${baseId}-email-err` : undefined}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  onBlur={() => setTouched((t) => ({ ...t, email: true }))}
-                  className="w-full rounded-xl border border-slate-700 bg-slate-800/80 pl-10 pr-4 py-2.5 text-xs text-white placeholder-slate-500"
-                  placeholder="name@smarthospital.com"
+                  placeholder="doctor@smarthospital.com"
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-sky-500 focus:outline-none"
                 />
               </div>
-              {emailError && (
-                <p id={`${baseId}-email-err`} className="mt-1 text-[11px] text-rose-400">
-                  {emailError}
-                </p>
-              )}
-            </div>
 
-            <div>
-              <label htmlFor={`${baseId}-password`} className="block text-xs font-medium text-slate-300 mb-1.5">
-                Password *
-              </label>
-              <div className="relative">
-                <Lock className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" aria-hidden="true" />
-                <input
-                  id={`${baseId}-password`}
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                  aria-invalid={Boolean(passwordError)}
-                  aria-describedby={passwordError ? `${baseId}-pw-err` : undefined}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  onBlur={() => setTouched((t) => ({ ...t, password: true }))}
-                  className="w-full rounded-xl border border-slate-700 bg-slate-800/80 pl-10 pr-10 py-2.5 text-xs text-white placeholder-slate-500"
-                  placeholder="••••••••"
-                />
-                <button
-                  type="button"
-                  aria-pressed={showPassword}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-3 top-2.5 text-slate-400 hover:text-white p-0.5"
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
-                </button>
+              <div>
+                <label htmlFor="auth-password" className="block text-xs font-medium text-slate-300 mb-1">
+                  Password
+                </label>
+                <div className="relative">
+                  <input
+                    id="auth-password"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter password"
+                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 pr-10 text-sm text-white placeholder-slate-500 focus:border-sky-500 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-pressed={showPassword}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute inset-y-0 right-2.5 flex items-center text-slate-400 hover:text-white"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+                  </button>
+                </div>
               </div>
-              {passwordError && (
-                <p id={`${baseId}-pw-err`} className="mt-1 text-[11px] text-rose-400">
-                  {passwordError}
-                </p>
-              )}
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full flex items-center justify-center gap-2 rounded-xl bg-hospital-600 py-3 text-xs font-semibold text-white hover:bg-hospital-500 transition-all shadow-lg shadow-hospital-600/20 disabled:opacity-50 mt-2"
-            >
-              {loading ? (
-                'Authenticating...'
-              ) : (
-                <>
-                  <span>{mode === 'login' ? 'Sign In to Hospital System' : 'Create Patient Account'}</span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </>
-              )}
-            </button>
-          </form>
-
-          {/* Demo Role Quick-Fill Helpers */}
-          {mode === 'login' && (
-            <div className="mt-6 pt-4 border-t border-slate-800">
-              <p className="text-[11px] font-medium text-slate-400 text-center mb-2">
-                Demo Quick-Fill Accounts (Local Seed)
+            </>
+          ) : (
+            <div className="rounded-xl border border-sky-500/30 bg-sky-950/30 p-4 space-y-3">
+              <div className="flex items-center gap-2 text-xs font-semibold text-sky-300">
+                <KeyRound className="h-4 w-4" aria-hidden="true" />
+                Two-Factor Authentication Required
+              </div>
+              <p className="text-xs text-slate-400">
+                Enter the 6-digit verification code from your authenticator app for <span className="text-slate-200">{email}</span>.
               </p>
-              <div className="grid grid-cols-3 gap-2">
-                <button
-                  type="button"
-                  onClick={() => fillDemo('admin@smarthospital.com', 'admin123')}
-                  className="rounded-lg border border-slate-700 bg-slate-800/70 py-1.5 text-[11px] font-semibold text-purple-300 hover:bg-slate-800 transition-colors"
-                >
-                  Admin
-                </button>
-                <button
-                  type="button"
-                  onClick={() => fillDemo('doctor@smarthospital.com', 'doctor123')}
-                  className="rounded-lg border border-slate-700 bg-slate-800/70 py-1.5 text-[11px] font-semibold text-emerald-300 hover:bg-slate-800 transition-colors"
-                >
-                  Doctor
-                </button>
-                <button
-                  type="button"
-                  onClick={() => fillDemo('patient@smarthospital.com', 'patient123')}
-                  className="rounded-lg border border-slate-700 bg-slate-800/70 py-1.5 text-[11px] font-semibold text-sky-300 hover:bg-slate-800 transition-colors"
-                >
-                  Patient
-                </button>
+              <div>
+                <label htmlFor="auth-totp" className="block text-xs font-medium text-slate-300 mb-1">
+                  6-Digit Authenticator Code
+                </label>
+                <input
+                  id="auth-totp"
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  required
+                  value={totpCode}
+                  onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="123456"
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-center text-lg tracking-widest text-white focus:border-sky-500 focus:outline-none"
+                />
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setRequiresTwoFactor(false);
+                  setTotpCode('');
+                }}
+                className="text-xs text-slate-400 hover:text-white underline"
+              >
+                Use different account
+              </button>
             </div>
           )}
-        </div>
-      </main>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-sky-600 to-cyan-600 py-2.5 text-sm font-semibold text-white shadow-lg shadow-sky-600/20 hover:from-sky-500 hover:to-cyan-500 disabled:opacity-50 transition"
+          >
+            <Lock className="h-4 w-4" aria-hidden="true" />
+            {loading
+              ? 'Authenticating...'
+              : requiresTwoFactor
+              ? 'Verify 2FA & Sign In'
+              : mode === 'login'
+              ? 'Sign In'
+              : 'Create Patient Account'}
+          </button>
+        </form>
+
+        {mode === 'login' && !requiresTwoFactor && (
+          <div className="mt-6 border-t border-slate-800 pt-4">
+            <div className="mb-2.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" /> Demo Quick-Fill Credentials
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => quickFill('superadmin@smarthospital.com', 'superadmin123')}
+                className="rounded-lg border border-slate-700 bg-slate-800/70 px-2.5 py-1.5 text-left text-xs hover:border-sky-500 transition"
+              >
+                <div className="font-semibold text-amber-300">Super Admin</div>
+                <div className="text-[10px] text-slate-400 truncate">Multi-branch HQ</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => quickFill('admin@smarthospital.com', 'admin123')}
+                aria-label="Admin"
+                className="rounded-lg border border-slate-700 bg-slate-800/70 px-2.5 py-1.5 text-left text-xs hover:border-sky-500 transition"
+              >
+                <div className="font-semibold text-sky-300">Hospital Admin</div>
+                <div className="text-[10px] text-slate-400 truncate">admin@smarthospital</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => quickFill('doctor@smarthospital.com', 'doctor123')}
+                className="rounded-lg border border-slate-700 bg-slate-800/70 px-2.5 py-1.5 text-left text-xs hover:border-sky-500 transition"
+              >
+                <div className="font-semibold text-emerald-300">Clinician</div>
+                <div className="text-[10px] text-slate-400 truncate">Dr. Sunita Rao</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => quickFill('patient@smarthospital.com', 'patient123')}
+                className="rounded-lg border border-slate-700 bg-slate-800/70 px-2.5 py-1.5 text-left text-xs hover:border-sky-500 transition"
+              >
+                <div className="font-semibold text-purple-300">Patient Portal</div>
+                <div className="text-[10px] text-slate-400 truncate">Aarav Sharma</div>
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 };

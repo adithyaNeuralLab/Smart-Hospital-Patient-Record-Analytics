@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { getLabResultsApi, deleteLabResultApi } from '../services/api';
+import { getLabResultsApi, updateLabResultApi, deleteLabResultApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import LabModal from '../components/LabModal';
@@ -49,6 +49,20 @@ const Laboratory = () => {
   useEffect(() => {
     fetchLabs();
   }, [page, search, category, status]);
+
+  const advanceWorkflow = async (lab) => {
+    const stages = ['Booked', 'Sample Collected', 'Processing', 'Completed', 'Verified'];
+    const idx = stages.indexOf(lab.workflowStatus || 'Booked');
+    const nextStage = stages[Math.min(stages.length - 1, idx + 1)];
+    if (nextStage === lab.workflowStatus) return;
+    try {
+      await updateLabResultApi(lab._id, { workflowStatus: nextStage });
+      showToast(`Sample ${lab.barcode || lab.testId} advanced to ${nextStage}`, 'success');
+      fetchLabs();
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to update LIMS stage', 'error');
+    }
+  };
 
   const handleConfirmDelete = async () => {
     if (!labToDelete) return;
@@ -179,13 +193,13 @@ const Laboratory = () => {
             <table className="w-full text-left text-xs">
               <thead className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/70 font-semibold uppercase text-slate-500 dark:text-slate-400">
                 <tr>
-                  <th scope="col" className="px-4 py-3">Test ID</th>
+                  <th scope="col" className="px-4 py-3">Test ID / Barcode</th>
                   <th scope="col" className="px-4 py-3">Patient</th>
                   <th scope="col" className="px-4 py-3">Test Name</th>
                   <th scope="col" className="px-4 py-3">Category</th>
                   <th scope="col" className="px-4 py-3">Result</th>
                   <th scope="col" className="px-4 py-3">Normal Range</th>
-                  <th scope="col" className="px-4 py-3">Status</th>
+                  <th scope="col" className="px-4 py-3">Status & LIMS Stage</th>
                   <th scope="col" className="px-4 py-3">Date</th>
                   {isStaff && <th scope="col" className="px-4 py-3 text-right">Actions</th>}
                 </tr>
@@ -193,17 +207,34 @@ const Laboratory = () => {
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {labs.map((l) => (
                   <tr key={l._id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
-                    <td className="px-4 py-3 font-mono font-bold text-hospital-700 dark:text-hospital-400">{l.testId}</td>
+                    <td className="px-4 py-3">
+                      <div className="font-mono font-bold text-hospital-700 dark:text-hospital-400">{l.testId}</div>
+                      <div className="font-mono text-[10px] text-slate-400">{l.barcode || `SMP-${l.testId}`}</div>
+                    </td>
                     <td className="px-4 py-3 font-semibold text-slate-900 dark:text-slate-100">{formatPatientName(l.patientId)}</td>
                     <td className="px-4 py-3 font-bold text-slate-800 dark:text-slate-200">{l.testName}</td>
                     <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{l.category}</td>
                     <td className="px-4 py-3 font-medium text-slate-900 dark:text-slate-100">{l.result}</td>
                     <td className="px-4 py-3 text-slate-500">{l.normalRange} {l.unit}</td>
-                    <td className="px-4 py-3"><StatusBadge status={l.status} /></td>
+                    <td className="px-4 py-3 space-y-1">
+                      <StatusBadge status={l.status} />
+                      <div className="text-[10px] font-semibold text-sky-600 dark:text-sky-400">
+                        {l.workflowStatus || 'Reported'}
+                      </div>
+                    </td>
                     <td className="px-4 py-3 text-slate-500">{formatDate(l.testDate)}</td>
                     {isStaff && (
                       <td className="px-4 py-3 text-right">
                         <div className="flex items-center justify-end gap-1.5">
+                          {(l.workflowStatus && l.workflowStatus !== 'Verified') && (
+                            <button
+                              type="button"
+                              onClick={() => advanceWorkflow(l)}
+                              className="rounded-lg bg-sky-50 dark:bg-sky-950/60 px-2 py-1 text-[10px] font-semibold text-sky-700 dark:text-sky-300"
+                            >
+                              Next Stage
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => { setSelectedLab(l); setLabModalOpen(true); }}

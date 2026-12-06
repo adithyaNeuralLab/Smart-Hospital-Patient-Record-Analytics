@@ -67,6 +67,7 @@ if ($LASTEXITCODE -ne 0) { throw 'postject injection failed' }
 Write-Host '=== 5. Populating Standalone Folder ===' -ForegroundColor Cyan
 Copy-Item -Recurse -Force (Join-Path $FrontendDir 'dist\*') (Join-Path $StandaloneDir 'public')
 Copy-Item (Join-Path $RootDir 'backend\.env.example') (Join-Path $StandaloneDir '.env.example')
+Copy-Item (Join-Path $PSScriptRoot 'tray.ps1') (Join-Path $StandaloneDir 'tray.ps1')
 Copy-Item (Join-Path $PSScriptRoot 'README-INSTALL.txt') (Join-Path $StandaloneDir 'README-INSTALL.txt')
 
 Write-Host '=== 6. Packaging Windows Installer (SmartHospital-Setup.exe) ===' -ForegroundColor Cyan
@@ -76,6 +77,7 @@ New-Item -ItemType Directory -Path $IExpressTemp | Out-Null
 
 Copy-Item $TargetExe $IExpressTemp -Force
 Copy-Item (Join-Path $PSScriptRoot 'install.bat') $IExpressTemp -Force
+Copy-Item (Join-Path $PSScriptRoot 'tray.ps1') $IExpressTemp -Force
 Copy-Item (Join-Path $RootDir 'backend\.env.example') $IExpressTemp -Force
 Copy-Item (Join-Path $PSScriptRoot 'README-INSTALL.txt') $IExpressTemp -Force
 Copy-Item (Join-Path $FrontendDir 'dist\index.html') $IExpressTemp -Force
@@ -92,6 +94,7 @@ $SedPath = Join-Path $IExpressTemp 'setup.sed'
 $FileEntries = @(
   'SmartHospital.exe',
   'install.bat',
+  'tray.ps1',
   '.env.example',
   'README-INSTALL.txt',
   'index.html'

@@ -1,0 +1,48 @@
+name: Smart Hospital HIMS CI/CD
+
+on:
+  push:
+    branches: [main, develop, "release/**"]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  verify-and-build:
+    runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:8
+        ports:
+          - 27017:27017
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies (root, backend, frontend)
+        run: |
+          npm ci
+          npm --prefix backend ci
+          npm --prefix frontend ci
+
+      - name: Security Audit (Backend & Frontend)
+        run: |
+          npm --prefix backend audit --audit-level=moderate
+          npm --prefix frontend audit --audit-level=moderate
+
+      - name: Run Backend Integration & Unit Tests
+        env:
+          MONGO_URI: mongodb://127.0.0.1:27017/smart_hospital_ci_test
+          JWT_SECRET: ci-test-secret-minimum-16-chars-long
+        run: npm run test:backend
+
+      - name: Run Frontend Component Tests
+        run: npm run test:frontend
+
+      - name: Build Production Frontend Bundle
+        run: npm run build

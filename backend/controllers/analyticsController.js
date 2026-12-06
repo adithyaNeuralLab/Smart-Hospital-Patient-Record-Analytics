@@ -6,7 +6,10 @@ const LabResult = require('../models/LabResult');
 const Admission = require('../models/Admission');
 const Appointment = require('../models/Appointment');
 const Invoice = require('../models/Invoice');
+const Medicine = require('../models/Medicine');
+const WardBed = require('../models/WardBed');
 const { getStringFilter } = require('../utils/queryHelper');
+const cacheManager = require('../utils/cacheManager');
 
 const AGE_GROUP_RANGES = {
   '0-18': { $gte: 0, $lte: 18 },
@@ -77,11 +80,12 @@ function buildAdmissionMatch(query, { forFind = false } = {}) {
   return match;
 }
 
-// @desc    Overview KPI Metrics
-// @route   GET /api/analytics/overview
-// @access  Private
 const getOverview = async (req, res) => {
   try {
+    const cacheKey = `overview:${JSON.stringify(req.query)}`;
+    const cached = cacheManager.get(cacheKey);
+    if (cached && process.env.NODE_ENV !== 'test') return res.json(cached);
+
     const patientMatch = buildPatientMatch(req.query, { forFind: true });
     const recordMatch = buildMedicalRecordMatch(req.query, { forFind: true });
     const admissionCountMatch = buildAdmissionMatch(req.query, { forFind: true });
@@ -136,7 +140,7 @@ const getOverview = async (req, res) => {
 
     const rev = billingSummary[0] || { totalRevenue: 0, collectedRevenue: 0 };
 
-    return res.json({
+    const payload = {
       totalPatients,
       totalDoctors,
       totalAdmissions,
@@ -149,15 +153,15 @@ const getOverview = async (req, res) => {
       avgLengthOfStay,
       totalRevenue: rev.totalRevenue || 0,
       collectedRevenue: rev.collectedRevenue || 0,
-    });
+    };
+
+    cacheManager.set(cacheKey, payload, 20);
+    return res.json(payload);
   } catch (error) {
     return res.status(500).json({ message: error.message });
   }
 };
 
-// @desc    Patient Demographics Analytics (Gender Split, Age Buckets, Insurance)
-// @route   GET /api/analytics/demographics
-// @access  Private
 const getDemographics = async (req, res) => {
   try {
     const matchFilter = buildPatientMatch(req.query);
@@ -213,13 +217,9 @@ const getDemographics = async (req, res) => {
   }
 };
 
-// @desc    Disease Analysis Pipeline
-// @route   GET /api/analytics/diseases
-// @access  Private
 const getDiseaseAnalytics = async (req, res) => {
   try {
     const matchFilter = buildMedicalRecordMatch(req.query);
-
     const pipeline = [
       { $match: matchFilter },
       {
@@ -254,13 +254,9 @@ const getDiseaseAnalytics = async (req, res) => {
   }
 };
 
-// @desc    Hospital Admissions & Stay Duration Analytics
-// @route   GET /api/analytics/admissions
-// @access  Private
 const getAdmissionAnalytics = async (req, res) => {
   try {
     const matchFilter = buildAdmissionMatch(req.query);
-
     const pipeline = [
       { $match: matchFilter },
       {
@@ -271,19 +267,8 @@ const getAdmissionAnalytics = async (req, res) => {
             { $sort: { count: -1 } },
           ],
           avgStayByDepartment: [
-            {
-              $group: {
-                _id: '$department',
-                avgStay: { $avg: '$lengthOfStay' },
-              },
-            },
-            {
-              $project: {
-                department: '$_id',
-                avgStay: { $round: ['$avgStay', 1] },
-                _id: 0,
-              },
-            },
+            { $group: { _id: '$department', avgStay: { $avg: '$lengthOfStay' } } },
+            { $project: { department: '$_id', avgStay: { $round: ['$avgStay', 1] }, _id: 0 } },
             { $sort: { avgStay: -1 } },
           ],
           statusBreakdown: [
@@ -314,9 +299,6 @@ const getAdmissionAnalytics = async (req, res) => {
   }
 };
 
-// @desc    Laboratory Analytics (Status, Categories, Frequent Tests)
-// @route   GET /api/analytics/labs
-// @access  Private
 const getLabAnalytics = async (req, res) => {
   try {
     const matchFilter = {};
@@ -355,9 +337,6 @@ const getLabAnalytics = async (req, res) => {
   }
 };
 
-// @desc    Time Series Trends (Monthly Registrations & Monthly Admissions)
-// @route   GET /api/analytics/trends
-// @access  Private
 const getTrends = async (req, res) => {
   try {
     const patientMatch = buildPatientMatch(req.query);
@@ -366,44 +345,27 @@ const getTrends = async (req, res) => {
     const [patientTrends, admissionTrends] = await Promise.all([
       Patient.aggregate([
         { $match: patientMatch },
-        {
-          $group: {
-            _id: { $dateToString: { format: '%Y-%m', date: '$registrationDate' } },
-            count: { $sum: 1 },
-          },
-        },
+        { $group: { _id: { $dateToString: { format: '%Y-%m', date: '$registrationDate' } }, count: { $sum: 1 } } },
         { $sort: { _id: 1 } },
         { $project: { month: '$_id', registrations: '$count', _id: 0 } },
       ]),
       Admission.aggregate([
         { $match: admissionMatch },
-        {
-          $group: {
-            _id: { $dateToString: { format: '%Y-%m', date: '$admissionDate' } },
-            count: { $sum: 1 },
-          },
-        },
+        { $group: { _id: { $dateToString: { format: '%Y-%m', date: '$admissionDate' } }, count: { $sum: 1 } } },
         { $sort: { _id: 1 } },
         { $project: { month: '$_id', admissions: '$count', _id: 0 } },
       ]),
     ]);
 
-    return res.json({
-      patientTrends,
-      admissionTrends,
-    });
+    return res.json({ patientTrends, admissionTrends });
   } catch (error) {
     return res.status(500).json({ message: error.message });
   }
 };
 
-// @desc    Department analytics breakdown
-// @route   GET /api/analytics/departments
-// @access  Private
 const getDepartmentAnalytics = async (req, res) => {
   try {
     const matchFilter = buildMedicalRecordMatch(req.query);
-
     const departmentStats = await MedicalRecord.aggregate([
       { $match: matchFilter },
       { $group: { _id: '$department', totalVisits: { $sum: 1 } } },
@@ -417,6 +379,101 @@ const getDepartmentAnalytics = async (req, res) => {
   }
 };
 
+function linearForecast(series, valueKey, steps = 3) {
+  if (!Array.isArray(series) || series.length === 0) return [];
+  const n = series.length;
+  let sumX = 0;
+  let sumY = 0;
+  let sumXY = 0;
+  let sumXX = 0;
+  for (let i = 0; i < n; i++) {
+    const y = Number(series[i][valueKey]) || 0;
+    sumX += i;
+    sumY += y;
+    sumXY += i * y;
+    sumXX += i * i;
+  }
+  const denom = n * sumXX - sumX * sumX;
+  const slope = denom !== 0 ? (n * sumXY - sumX * sumY) / denom : 0;
+  const intercept = (sumY - slope * sumX) / n;
+
+  const out = [];
+  for (let s = 1; s <= steps; s++) {
+    const pred = Math.max(0, Math.round(intercept + slope * (n - 1 + s)));
+    out.push({ period: `+${s} Mo Forecast`, predicted: pred });
+  }
+  return out;
+}
+
+// @desc    Predictive Big Data Analytics (Forecasting, Outbreaks, Readmission Risk, Bed Occupancy)
+// @route   GET /api/analytics/predictive
+// @access  Private (Admin / Doctor)
+const getPredictiveAnalytics = async (req, res) => {
+  try {
+    const [monthlyAdmissions, monthlyRevenue, topDiseases, readmissionAgg, bedTotal, bedOccupied, lowStockMeds] =
+      await Promise.all([
+        Admission.aggregate([
+          { $group: { _id: { $dateToString: { format: '%Y-%m', date: '$admissionDate' } }, count: { $sum: 1 } } },
+          { $sort: { _id: 1 } },
+          { $project: { month: '$_id', count: 1, _id: 0 } },
+        ]),
+        Invoice.aggregate([
+          { $group: { _id: { $dateToString: { format: '%Y-%m', date: '$issuedDate' } }, revenue: { $sum: '$totalAmount' } } },
+          { $sort: { _id: 1 } },
+          { $project: { month: '$_id', revenue: 1, _id: 0 } },
+        ]),
+        MedicalRecord.aggregate([
+          { $group: { _id: '$diagnosis', count: { $sum: 1 } } },
+          { $sort: { count: -1 } },
+          { $limit: 5 },
+          { $project: { diagnosis: '$_id', count: 1, _id: 0 } },
+        ]),
+        Admission.aggregate([
+          { $group: { _id: '$patientId', admissions: { $sum: 1 } } },
+          { $match: { admissions: { $gte: 2 } } },
+          { $lookup: { from: 'patients', localField: '_id', foreignField: '_id', as: 'patient' } },
+          { $unwind: '$patient' },
+          {
+            $project: {
+              patientId: '$patient.patientId',
+              name: { $concat: ['$patient.firstName', ' ', '$patient.lastName'] },
+              age: '$patient.age',
+              priorAdmissions: '$admissions',
+              riskScore: { $min: [95, { $add: [40, { $multiply: ['$admissions', 15] }] }] },
+              _id: 0,
+            },
+          },
+          { $limit: 8 },
+        ]),
+        WardBed.countDocuments(),
+        WardBed.countDocuments({ status: 'Occupied' }),
+        Medicine.find().sort({ stockQuantity: 1 }).limit(5).select('name stockQuantity reorderLevel'),
+      ]);
+
+    const currentOccupancyPct = bedTotal > 0 ? Math.round((bedOccupied / bedTotal) * 100) : 0;
+
+    return res.json({
+      admissionForecast: linearForecast(monthlyAdmissions.slice(-6), 'count', 3),
+      revenueForecast: linearForecast(monthlyRevenue.slice(-6), 'revenue', 3),
+      outbreakSignals: topDiseases.map((d) => ({
+        disease: d.diagnosis,
+        recentCases: d.count,
+        alertLevel: d.count > 40 ? 'Elevated' : 'Baseline',
+      })),
+      bedOccupancyForecast: {
+        currentRatePct: currentOccupancyPct,
+        projectedNextWeekPct: Math.min(98, currentOccupancyPct + 6),
+        totalBeds: bedTotal,
+        occupiedBeds: bedOccupied,
+      },
+      readmissionRisks: readmissionAgg,
+      medicineConsumptionTop: lowStockMeds,
+    });
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
+  }
+};
+
 module.exports = {
   getOverview,
   getDemographics,
@@ -425,4 +482,5 @@ module.exports = {
   getLabAnalytics,
   getTrends,
   getDepartmentAnalytics,
+  getPredictiveAnalytics,
 };

@@ -17,12 +17,12 @@ router.use(protect);
 router
   .route('/')
   .get(getLabResults)
-  .post(authorize('admin', 'doctor'), validateBody(validateLabCreate), createLabResult);
+  .post(authorize('admin', 'doctor', 'lab_tech'), validateBody(validateLabCreate), createLabResult);
 
 router
   .route('/:id')
   .all(validateObjectIdParam('id'))
-  .put(authorize('admin', 'doctor'), updateLabResult)
+  .put(authorize('admin', 'doctor', 'lab_tech'), updateLabResult)
   .delete(authorize('admin'), deleteLabResult);
 
 module.exports = router;

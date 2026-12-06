@@ -66,6 +66,23 @@ const patientSchema = new mongoose.Schema(
       relation: { type: String, default: '' },
       phone: { type: String, default: '' },
     },
+    allergies: {
+      type: [String],
+      default: [],
+    },
+    chronicConditions: {
+      type: [String],
+      default: [],
+    },
+    encryptedClinicalNotes: {
+      type: String,
+      default: '',
+    },
+    branchId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Branch',
+      index: true,
+    },
     registrationDate: {
       type: Date,
       default: Date.now,
@@ -76,13 +93,17 @@ const patientSchema = new mongoose.Schema(
       enum: ['Government', 'Private', 'Self-Pay', 'Corporate'],
       default: 'Self-Pay',
     },
+    archived: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
   },
   {
     timestamps: true,
   }
 );
 
-// Compound and text indexes for fast search & analytics aggregation
 patientSchema.index({ firstName: 1, lastName: 1 });
 patientSchema.index({ age: 1, gender: 1 });
 patientSchema.index({ registrationDate: -1 });
